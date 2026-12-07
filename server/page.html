@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Личный мониторинг закупок — демо</title>
+<style>
+  :root {
+    --ink: #1a2330; --accent: #d4875a; --accent-dark: #b96b41;
+    --bg: #f6f3ef; --card: #ffffff; --line: #ddd0c8;
+    --muted: #6b7280; --good: #2e7d51; --bad: #9a3b2e;
+    --chat: #e6ecee; --bubble: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    font-size: 15.5px; line-height: 1.5;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: clamp(12px, 3vw, 28px); }
+  header { background: var(--ink); color: #fff; padding: clamp(18px, 4vw, 40px) clamp(12px, 3vw, 28px); }
+  .head-inner { max-width: 1080px; margin: 0 auto; }
+  header h1 { margin: 0 0 6px; font-size: clamp(1.35rem, 4.5vw, 2.1rem); line-height: 1.25; }
+  header p { margin: 0; color: #c9d2dc; font-size: clamp(0.9rem, 2.6vw, 1rem); }
+  .badge { display: inline-block; background: var(--accent); color: #fff; border-radius: 999px;
+           padding: 2px 12px; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 clamp(14px, 2.5vw, 22px); }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font-size: clamp(1.2rem, 3.5vw, 1.7rem); line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: 0.82rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: clamp(14px, 2.5vw, 22px); margin-bottom: clamp(14px, 2.5vw, 22px); }
+  .card h2 { margin: 0 0 4px; font-size: clamp(1.1rem, 3vw, 1.35rem); }
+  .card .hint { color: var(--muted); font-size: 0.88rem; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .btn {
+    font: inherit; cursor: pointer; border: 1px solid var(--line); background: #fff;
+    color: var(--ink); border-radius: 10px; padding: 8px 14px;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); color: var(--accent-dark); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--accent-dark); color: #fff; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input, select {
+    font: inherit; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; background: #fff; color: var(--ink); max-width: 100%;
+  }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #eee5de; vertical-align: top; }
+  th { background: var(--ink); color: #fff; font-weight: 600; white-space: nowrap; position: sticky; top: 0; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #faf6f2; }
+  td .cust { color: var(--muted); font-size: 0.84rem; }
+  .chip { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 0.78rem; white-space: nowrap; }
+  .chip.open { background: #e5f2ea; color: var(--good); }
+  .chip.closed { background: #eee7e2; color: #8a817a; }
+  .money { white-space: nowrap; }
+  .log { background: #10233a; color: #cfe0f1; border-radius: 10px; padding: 10px 12px;
+         font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+         max-height: 220px; overflow-y: auto; white-space: pre-wrap; }
+  .filter-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .filter-item .fname { font-weight: 600; }
+  .filter-item .meta { color: var(--muted); font-size: 0.85rem; margin: 2px 0 8px; }
+  .matched { margin-top: 10px; }
+  .match-item { border-top: 1px dashed var(--line); padding: 10px 0; }
+  .match-item:first-child { border-top: none; }
+  .match-item .t { font-weight: 600; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; margin: 10px 0; }
+  .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; color: var(--muted); }
+  .form-grid label.full { grid-column: 1 / -1; }
+  .note { background: #fdf3ec; border: 1px solid #ecc9b1; border-radius: 10px; padding: 8px 12px;
+          font-size: 0.9rem; margin-top: 10px; }
+  .note.ok { background: #eef7f1; border-color: #b9d9c6; }
+  footer { color: var(--muted); font-size: 0.86rem; padding: 8px 4px 40px; }
+  /* предпросмотр в стиле Telegram */
+  .overlay { position: fixed; inset: 0; background: rgba(23, 32, 42, 0.55); display: flex;
+             align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .overlay.hidden { display: none; }
+  .modal { background: var(--chat); border-radius: 14px; max-width: 480px; width: 100%;
+           max-height: 85vh; overflow-y: auto; padding: 14px; }
+  .modal .close { float: right; }
+  .bubble { background: var(--bubble); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.15);
+            font-size: 14.5px; white-space: pre-wrap; word-break: break-word; margin: 8px 0 10px; }
+  .bubble b { color: var(--ink); }
+  .tg-btn { display: inline-block; background: #f0f4f8; border: 1px solid #d3dce4; color: #2b6cb0;
+            border-radius: 8px; padding: 7px 14px; text-decoration: none; font-size: 0.9rem; }
+  .drawer { position: fixed; inset: 0; background: rgba(23,32,42,.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+  .drawer.hidden { display: none; }
+  .drawer .panel { background: #fff; border-radius: 14px 14px 0 0; width: 100%; max-width: 760px;
+                   max-height: 88vh; overflow-y: auto; padding: 18px; }
+  @media (min-width: 700px) { .drawer { align-items: center; } .drawer .panel { border-radius: 14px; } }
+  .drawer h3 { margin: 0 0 8px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 0.92rem; margin: 10px 0; }
+  .kv .k { color: var(--muted); }
+  .desc { background: #faf6f2; border-radius: 10px; padding: 10px 12px; white-space: pre-wrap;
+          font-size: 0.9rem; max-height: 260px; overflow-y: auto; margin: 10px 0; }
+  .docs a { display: block; word-break: break-all; font-size: 0.88rem; margin: 3px 0; }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    .kv { grid-template-columns: 1fr; }
+    .kv .k { margin-top: 6px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-inner">
+    <span class="badge">Демонстрация прототипа</span>
+    <h1>Личный мониторинг закупок</h1>
+    <p>Сбор с gias.by и живой поиск в реальном времени → база SQLite → отбор по фильтрам →
+       предпросмотр уведомлений Telegram. Тот же конвейер, что в прототипе tender-monitor,
+       но с управлением из браузера.</p>
+  </div>
+</header>
+<main>
+  <section class="stats" id="stats"></section>
+
+  <section class="card">
+    <h2>Сбор с площадки</h2>
+    <p class="hint">Запрос закупок, созданных за выбранный период: до 2 страниц по 20 записей с карточками,
+       пауза 2 секунды между запросами. Настоящие запросы уходят на gias.by — сбор занимает около полутора минут.</p>
+    <div class="row">
+      <select id="hours">
+        <option value="6">за 6 часов</option>
+        <option value="24" selected>за 24 часа</option>
+        <option value="72">за 3 суток</option>
+      </select>
+      <button class="primary" id="collectBtn">Собрать сейчас</button>
+      <span id="collectStatus" class="hint" style="margin:0"></span>
+    </div>
+    <div class="log" id="collectLog" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Живой поиск на площадке</h2>
+    <p class="hint">Запрос уходит в открытый интерфейс gias.by в момент нажатия — не по накопленной базе.
+       Слова ищет поиск самого сайта, регион сверяется со справочником ГИАС («Гродно» найдёт всю
+       Гродненскую область), сумма, статус подачи и прошедшие сроки проверяются после получения
+       данных — ГИАС держит часть старых закупок в состоянии «подача открыта» годами. Найденное
+       можно сохранить в базу, чтобы работали фильтры и предпросмотры уведомлений. Другие площадки
+       живой поиск не обходит: icetrade закрывает доступ автоматическим клиентам (403), у
+       goszakupki.by и БУТБ открытого интерфейса нет.</p>
+    <div class="row" style="margin-bottom:10px">
+      <input id="live_q" placeholder="Слова для поиска на ГИАС, например: стул офисный" style="flex:1;min-width:180px">
+      <input id="live_region" placeholder="Регион: Гродно" style="width:170px">
+      <input id="live_min" inputmode="decimal" placeholder="сумма от" style="width:110px">
+      <input id="live_max" inputmode="decimal" placeholder="сумма до" style="width:110px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.9rem"><input type="checkbox" id="live_open" checked style="width:auto"> только открытая подача</label>
+      <button class="primary" id="liveBtn">Найти на ГИАС</button>
+    </div>
+    <div id="liveStatus" class="hint" style="margin:0" hidden></div>
+    <div id="liveOut"></div>
+  </section>
+
+  <section class="card">
+    <h2>Фильтры и уведомления</h2>
+    <p class="hint">Фильтр проверяет новые записи при каждом сборе. «Подходит: N» — сколько закупок
+       во всей базе соответствуют правилам. Ноль может быть честным результатом: например,
+       у первого фильтра заявки со сроком меньше 24 часов отбрасываются по правилу
+       min_hours_before_deadline. Предпросмотр показывает сообщение в точном формате Telegram-уведомления.</p>
+    <div id="filters"></div>
+    <details id="addBox">
+      <summary>Добавить свой фильтр</summary>
+      <div class="form-grid">
+        <label class="full">Название<input id="f_name" placeholder="Например: мебель для кабинетов"></label>
+        <label class="full">Хотя бы одно из слов (через запятую)<input id="f_any" placeholder="стол, стул, шкаф"></label>
+        <label class="full">Ни одного из слов (минус-слова)<input id="f_none" placeholder="ремонт, доставка"></label>
+        <label>Регион<input id="f_region" placeholder="Гродненская обл."></label>
+        <label>Ключевые слова обязательны<input id="f_all" placeholder=" "></label>
+        <label>Сумма от<input id="f_min" inputmode="decimal" placeholder="500"></label>
+        <label>Сумма до<input id="f_max" inputmode="decimal" placeholder="500000"></label>
+        <label>Часов до конца подачи<input id="f_hours" inputmode="numeric" placeholder="24"></label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="f_open" checked style="width:auto"> только открытая подача</label>
+      </div>
+      <div class="row">
+        <button id="checkBtn">Проверить</button>
+        <button class="primary" id="addBtn">Добавить</button>
+      </div>
+      <div id="checkResult"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Закупки в базе</h2>
+    <p class="hint">Полнотекстовый поиск по началу слова: «компьютер» находит и «компьютеры»,
+       регистр не важен. Нажмите на строку — полная карточка и предпросмотр уведомления.</p>
+    <div class="row" style="margin-bottom:10px">
+      <input id="q" placeholder="Слова из названия, описания или заказчика" style="flex:1;min-width:200px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.9rem"><input type="checkbox" id="onlyOpen" style="width:auto"> только открытые</label>
+      <button class="primary" id="searchBtn">Найти</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>№</th><th>Закупка</th><th>Регион</th><th>Сумма</th><th>Подача до</th><th>Статус</th></tr></thead>
+        <tbody id="tenders"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Напоминания о сроках</h2>
+    <p class="hint">Третий вид уведомлений: закупки с открытой подачей, у которых срок истекает в ближайшие 24 часа.</p>
+    <div class="row"><button id="remindBtn">Показать предпросмотр</button></div>
+    <div id="remindOut"></div>
+  </section>
+
+  <footer>
+    Данные — публичные закупки из ГИАС (gias.by). База на демо-сервере временная: после перезапуска
+    возвращается к снимку данных. Настоящая отправка в Telegram здесь не выполняется — для неё нужен
+    токен бота, который на сайт не вводится; предпросмотр формирует тот же код, что и настоящие сообщения.
+  </footer>
+</main>
+
+<div class="drawer hidden" id="drawer"><div class="panel" id="drawerBody"></div></div>
+<div class="overlay hidden" id="overlay"><div class="modal">
+  <button class="close" id="closeModal">Закрыть</button>
+  <div id="modalBody"></div>
+</div></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let state = null;
+let pollTimer = null;
+
+async function api(path, opts) {
+  let resp;
+  try { resp = await fetch(path, opts); }
+  catch (e) { return {error: "сервер не отвечает — обновите страницу и попробуйте ещё раз"}; }
+  const data = await resp.json().catch(() => ({error: "нечитаемый ответ сервера"}));
+  if (!resp.ok && !data.error) {
+    data.error = "ошибка " + resp.status + (resp.status === 404
+      ? ": адрес не найден — сервер перезапускался, обновите страницу" : "");
+  }
+  return data;
+}
+
+function money(price, currency) {
+  if (price === null || price === undefined) return "не указана";
+  return price.toLocaleString("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " " + (currency || "BYN");
+}
+function dt(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleString("ru-RU", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+}
+const chip = (open, status) => `<span class="chip ${open ? "open" : "closed"}">${esc(status || (open ? "подача открыта" : "закрыта"))}</span>`;
+
+function renderStats() {
+  const s = state.stats;
+  const items = [
+    [s.total, "закупок в базе"],
+    [s.open, "с открытой подачей"],
+    [state.filters.length, "фильтров"],
+    [s.notified, "уведомлений в журнале"],
+  ];
+  $("stats").innerHTML = items.map(([v, t]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join("");
+}
+
+function renderCollect() {
+  const c = state.collector;
+  $("collectStatus").textContent = c.running ? c.phase + "…" : (c.phase === "готово" ? "готово: " + (c.last_report || "") : (c.phase === "ошибка" ? "ошибка: " + c.error : "сбор не запускался на этом сервере"));
+  $("collectBtn").disabled = c.running;
+  const logEl = $("collectLog");
+  logEl.hidden = !(c.log && c.log.length);
+  logEl.textContent = (c.log || []).join("\n");
+  if (c.running && !pollTimer) pollTimer = setInterval(refreshState, 2500);
+  if (!c.running && pollTimer) { clearInterval(pollTimer); pollTimer = null; refreshState(); }
+}
+
+function renderFilters() {
+  $("filters").innerHTML = state.filters.map((f, i) => `
+    <div class="filter-item">
+      <div class="fname">${esc(f.name)}</div>
+      <div class="meta">подходит: ${esc(f.matched)} из ${esc(state.stats.total)} · слова: ${esc((f.filter.keywords_any || []).join(", ") || "нет")} · регион: ${esc((f.filter.regions || []).join(", ") || "любой")}</div>
+      <div class="row">
+        <button data-act="show" data-i="${i}">Показать подходящие</button>
+        <button data-act="digest" data-i="${i}">Сводка за сутки</button>
+        <button class="danger" data-act="del" data-i="${i}">Удалить</button>
+      </div>
+      <div class="matched" id="fm_${i}" hidden></div>
+    </div>`).join("") || '<p class="hint">Фильтров нет — добавьте свой ниже.</p>';
+}
+
+async function refreshState() {
+  state = await api("/api/state");
+  if (state.error) { $("collectStatus").textContent = "ошибка: " + state.error; return; }
+  renderStats(); renderCollect(); renderFilters();
+}
+
+$("filters").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button"); if (!btn) return;
+  const i = +btn.dataset.i, f = state.filters[i];
+  if (btn.dataset.act === "show") {
+    const box = $("fm_" + i);
+    if (!box.hidden) { box.hidden = true; return; }
+    const res = await api("/api/filters/evaluate", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(f.filter)});
+    box.innerHTML = res.error ? esc(res.error) : (res.examples || []).map(t => `
+      <div class="match-item">
+        <div class="t">${esc(t.title)}</div>
+        <div class="cust">${esc(t.customer)} · ${esc(t.region || "регион не указан")} · ${esc(money(t.price, t.currency))} · до ${esc(dt(t.deadline_at))}</div>
+        <div class="row" style="margin-top:6px">
+          <button data-act="preview" data-id="${t.db_id}" data-f="${esc(f.name)}">Предпросмотр уведомления</button>
+          <a class="btn" href="${esc(t.source_url)}" target="_blank" rel="noopener">Открыть на площадке</a>
+        </div>
+      </div>`).join("") || '<div class="match-item hint">Подходящих закупок в базе нет.</div>';
+    box.hidden = false;
+  } else if (btn.dataset.act === "digest") {
+    const res = await api("/api/digest?filter=" + encodeURIComponent(f.name));
+    showModal(res.html ? tgView(res.html, "") : (res.error || "нет данных"));
+  } else if (btn.dataset.act === "del") {
+    if (!confirm("Удалить фильтр «" + f.name + "»?")) return;
+    await api("/api/filters?name=" + encodeURIComponent(f.name), {method: "DELETE"});
+    refreshState();
+  } else if (btn.dataset.act === "preview") {
+    const res = await api("/api/preview?id=" + btn.dataset.id + "&filter=" + encodeURIComponent(btn.dataset.f));
+    showModal(tgView(res.html, res.url));
+  }
+});
+
+function tgView(html, url) {
+  return `<div class="bubble">${html}</div>` +
+         (url ? `<a class="tg-btn" href="${esc(url)}" target="_blank" rel="noopener">Открыть на площадке</a>` : "");
+}
+
+// -- сбор ------------------------------------------------------------------
+$("collectBtn").addEventListener("click", async () => {
+  const res = await api("/api/collect", {method: "POST", headers: {"Content-Type": "application/json"},
+                                         body: JSON.stringify({hours: +$("hours").value})});
+  if (res.error) { $("collectStatus").textContent = "не запущено: " + res.error; return; }
+  refreshState();
+});
+
+// -- поиск ------------------------------------------------------------------
+async function search() {
+  const q = $("q").value.trim();
+  const open = $("onlyOpen").checked ? "1" : "";
+  const rows = await api("/api/tenders?query=" + encodeURIComponent(q) + "&open=" + open);
+  $("tenders").innerHTML = (rows.error ? [] : rows).map(t => `
+    <tr data-id="${t.db_id}" style="cursor:pointer">
+      <td>${esc(t.external_id)}</td>
+      <td><b>${esc(t.title)}</b><div class="cust">${esc(t.customer)}</div></td>
+      <td>${esc(t.region || "—")}</td>
+      <td class="money">${esc(money(t.price, t.currency))}</td>
+      <td>${esc(dt(t.deadline_at))}</td>
+      <td>${chip(t.is_open, t.status)}</td>
+    </tr>`).join("") || '<tr><td colspan="6">Ничего не найдено.</td></tr>';
+}
+$("searchBtn").addEventListener("click", search);
+$("q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") search(); });
+
+// -- карточка закупки ---------------------------------------------------------
+$("tenders").addEventListener("click", async (ev) => {
+  const tr = ev.target.closest("tr"); if (!tr || !tr.dataset.id) return;
+  const t = await api("/api/tender?id=" + tr.dataset.id);
+  if (t.error) return alert(t.error);
+  const filterOpts = state.filters.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");
+  $("drawerBody").innerHTML = `
+    <button class="close" id="closeDrawer">Закрыть</button>
+    <h3>${esc(t.title)}</h3>
+    <div class="kv">
+      <span class="k">Номер</span><span>${esc(t.external_id)} · ${esc(t.source)}</span>
+      <span class="k">Заказчик</span><span>${esc(t.customer)}${t.customer_unp ? " (УНП " + esc(t.customer_unp) + ")" : ""}</span>
+      <span class="k">Регион</span><span>${esc(t.region || "—")} ${esc(t.customer_location ? "· " + t.customer_location : "")}</span>
+      <span class="k">Процедура</span><span>${esc(t.procedure_type || "—")}</span>
+      <span class="k">Сумма</span><span>${esc(money(t.price, t.currency))}</span>
+      <span class="k">Публикация</span><span>${esc(dt(t.published_at))}</span>
+      <span class="k">Подача до</span><span>${esc(dt(t.deadline_at))}</span>
+      <span class="k">Статус</span><span>${chip(t.is_open, t.status)}</span>
+    </div>
+    <div class="desc">${esc(t.description || "описание отсутствует")}</div>
+    <div class="docs">${(t.documents || []).map(d => `<a href="${esc(d.url)}" target="_blank" rel="noopener">📄 ${esc(d.name || d.url)}</a>`).join("") || ""}</div>
+    <div class="row" style="margin-top:12px">
+      <a class="btn" href="${esc(t.source_url || t.etp_url)}" target="_blank" rel="noopener">Открыть на площадке</a>
+      <select id="prevFilter">${filterOpts}</select>
+      <button class="primary" id="prevBtn">Предпросмотр уведомления</button>
+    </div>`;
+  $("drawer").classList.remove("hidden");
+  $("closeDrawer").onclick = () => $("drawer").classList.add("hidden");
+  $("prevBtn").onclick = async () => {
+    const res = await api("/api/preview?id=" + t.db_id + "&filter=" + encodeURIComponent($("prevFilter").value));
+    if (!res.error) showModal(tgView(res.html, res.url));
+  };
+});
+$("drawer").addEventListener("click", (ev) => { if (ev.target === $("drawer")) $("drawer").classList.add("hidden"); });
+
+// -- напоминания ---------------------------------------------------------------
+$("remindBtn").addEventListener("click", async () => {
+  const res = await api("/api/reminders");
+  $("remindOut").innerHTML = res.error ? esc(res.error) : (res.items || []).map(it => `
+    <div class="match-item"><div class="bubble" style="margin:6px 0">${it.plain.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>
+    <a class="tg-btn" href="${esc(it.url)}" target="_blank" rel="noopener">Открыть на площадке</a></div>`).join("")
+    || '<p class="hint">В ближайшие сутки срок не истекает ни у одной открытой закупки.</p>';
+});
+
+// -- добавление фильтра ---------------------------------------------------------
+function collectForm() {
+  const num = (v) => v.trim() === "" ? null : Number(v.replace(",", "."));
+  return {
+    name: $("f_name").value.trim(),
+    keywords_any: $("f_any").value.split(",").map(s => s.trim()).filter(Boolean),
+    keywords_none: $("f_none").value.split(",").map(s => s.trim()).filter(Boolean),
+    keywords_all: $("f_all").value.split(",").map(s => s.trim()).filter(Boolean),
+    regions: $("f_region").value.split(",").map(s => s.trim()).filter(Boolean),
+    price_min: num($("f_min").value),
+    price_max: num($("f_max").value),
+    min_hours_before_deadline: num($("f_hours").value),
+    only_open: $("f_open").checked,
+    sources: ["gias"],
+  };
+}
+$("checkBtn").addEventListener("click", async () => {
+  const body = collectForm();
+  if (!body.name) { $("checkResult").innerHTML = '<div class="note">Введите название фильтра.</div>'; return; }
+  const res = await api("/api/filters/evaluate", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (res.error) { $("checkResult").innerHTML = '<div class="note">' + esc(res.error) + "</div>"; return; }
+  $("checkResult").innerHTML = `<div class="note ok">Подходит закупок: ${esc(res.matched)}. Примеры: ` +
+    (res.examples || []).slice(0, 3).map(t => esc(t.title.slice(0, 80))).join(" · ") + "</div>";
+});
+$("addBtn").addEventListener("click", async () => {
+  const body = collectForm();
+  if (!body.name) { $("checkResult").innerHTML = '<div class="note">Введите название фильтра.</div>'; return; }
+  const res = await api("/api/filters", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (res.error) { $("checkResult").innerHTML = '<div class="note">' + esc(res.error) + "</div>"; return; }
+  $("checkResult").innerHTML = '<div class="note ok">Фильтр добавлен: ' + esc(res.name) + "</div>";
+  $("addBox").open = false;
+  refreshState();
+});
+
+// -- живой поиск -------------------------------------------------------------
+let liveTenders = [];
+function renderLive(items, knownExt) {
+  const known = new Set(knownExt || []);
+  return `<div class="scroll"><table>
+    <thead><tr><th>№</th><th>Закупка</th><th>Регион</th><th>Сумма</th><th>Подача до</th><th>Статус</th><th>В базе</th></tr></thead>
+    <tbody>${items.map(t => `
+      <tr>
+        <td>${esc(t.external_id)}</td>
+        <td><b>${esc(t.title)}</b><div class="cust">${esc(t.customer)}</div></td>
+        <td>${esc(t.region || "—")}</td>
+        <td class="money">${esc(money(t.price, t.currency))}</td>
+        <td>${esc(dt(t.deadline_at))}</td>
+        <td>${chip(t.is_open, t.status)}</td>
+        <td>${known.has(t.external_id) ? '<span class="chip closed">уже</span>' : '<span class="chip open">новая</span>'}</td>
+      </tr>`).join("")}</tbody></table></div>`;
+}
+$("liveBtn").addEventListener("click", async () => {
+  const body = {
+    query: $("live_q").value.trim(),
+    region: $("live_region").value.trim(),
+    price_min: $("live_min").value.trim(),
+    price_max: $("live_max").value.trim(),
+    only_open: $("live_open").checked,
+  };
+  const status = $("liveStatus");
+  status.hidden = false;
+  status.textContent = "Запрос к gias.by — страница списка и раскрытие карточек, обычно 10–30 секунд…";
+  $("liveOut").innerHTML = "";
+  const res = await api("/api/search-live", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (res.error) { status.innerHTML = '<span style="color:var(--bad)">' + esc(res.error) + "</span>"; return; }
+  status.innerHTML = `Найдено на площадке: ${esc(res.count)} · уже в базе: ${esc(res.known)} · ` +
+    `запросов к ГИАС: ${esc(res.requests)} · время: ${esc(res.took_ms)} мс` +
+    (res.note ? " · " + esc(res.note) : "");
+  liveTenders = res.items || [];
+  $("liveOut").innerHTML = (liveTenders.length ? renderLive(liveTenders) : '<p class="hint">Площадка не вернула закупок по этому запросу.</p>') +
+    (liveTenders.length ? '<div class="row" style="margin-top:10px"><button class="primary" id="saveLiveBtn">Сохранить найденное в базу</button>' +
+      '<span class="hint" style="margin:0">после сохранения записи попадут в таблицу ниже и в фильтры</span></div>' : "");
+  const saveBtn = $("saveLiveBtn");
+  if (saveBtn) saveBtn.onclick = async () => {
+    saveBtn.disabled = true;
+    const res2 = await api("/api/save-live", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    if (res2.error) { status.innerHTML = '<span style="color:var(--bad)">' + esc(res2.error) + "</span>"; saveBtn.disabled = false; return; }
+    status.innerHTML = `Сохранено: новых ${esc(res2.new)}, изменённых ${esc(res2.changed)}, без изменений ${esc(res2.unchanged)}.`;
+    refreshState().then(search);
+    $("liveOut").querySelectorAll(".chip.open").forEach((c) => { c.className = "chip closed"; c.textContent = "уже"; });
+    saveBtn.remove();
+  };
+});
+$("live_q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("liveBtn").click(); });
+
+// -- модальное окно ---------------------------------------------------------------
+function showModal(html) { $("modalBody").innerHTML = html; $("overlay").classList.remove("hidden"); }
+$("closeModal").addEventListener("click", () => $("overlay").classList.add("hidden"));
+$("overlay").addEventListener("click", (ev) => { if (ev.target === $("overlay")) $("overlay").classList.add("hidden"); });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") { $("overlay").classList.add("hidden"); $("drawer").classList.add("hidden"); }
+});
+
+refreshState().then(search);
+</script>
+</body>
+</html>

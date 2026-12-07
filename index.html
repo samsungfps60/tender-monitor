@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tender Monitor — живой поиск закупок ГИАС</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --ink:#1c2733; --muted:#64707d; --line:#dfe4ea;
+  --acc:#1d63d8; --acc2:#174ea6; --good:#2e7d51; --bad:#9a3b2e; --warn:#8a6d1f;
+  --chip-open:#e5f2ea; --chip-closed:#eceff3; --shadow:0 1px 3px rgba(16,24,40,.08),0 8px 24px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
+main,header .inner,footer{max-width:1180px;margin:0 auto;padding:0 16px}
+header{background:linear-gradient(135deg,#14315e,#1d63d8);color:#fff;padding:26px 0 20px}
+header h1{margin:0 0 6px;font-size:clamp(1.4rem,3.5vw,2rem);font-weight:700}
+header p{margin:0;color:#d9e6ff;font-size:.95rem;max-width:820px}
+.badges{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.badge{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 12px;font-size:.82rem}
+.badge.ok{background:rgba(46,125,81,.45)} .badge.bad{background:rgba(154,59,46,.5)} .badge.warn{background:rgba(138,109,31,.5)}
+main{padding:18px 16px 30px}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px;margin:14px 0}
+h2{margin:0 0 6px;font-size:clamp(1.1rem,2.6vw,1.35rem)}
+h3{margin:14px 0 6px;font-size:1.05rem}
+.hint{color:var(--muted);font-size:.88rem;margin:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,button{font:inherit}
+input,select{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:0}
+button{border:1px solid var(--line);border-radius:9px;padding:8px 14px;background:#fff;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary:hover{background:var(--acc2)}
+button:disabled{opacity:.5;cursor:default}
+button.mini{padding:3px 9px;font-size:.82rem;border-radius:7px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+tr.click{cursor:pointer} tr.click:hover{background:#f4f8ff}
+td.money,th.money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cust{color:var(--muted);font-size:.82rem}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.78rem;white-space:nowrap}
+.chip.open{background:var(--chip-open);color:var(--good)} .chip.closed{background:var(--chip-closed);color:var(--muted)}
+.chip.warn{background:#f7efd8;color:var(--warn)} .chip.acc{background:#e3edff;color:var(--acc2)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+.stat{background:#f4f8ff;border:1px solid #dbe7ff;border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:1.25rem} .stat span{color:var(--muted);font-size:.8rem}
+.chart-box{position:relative;height:240px;background:#fbfcfe;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.pager{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.pager .pg{min-width:36px;text-align:center}
+.pager .pg.cur{background:var(--acc);color:#fff;border-color:var(--acc)}
+.note{border:1px solid var(--line);border-left:4px solid var(--acc);background:#f6faff;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.9rem}
+.note.ok{border-left-color:var(--good);background:#f2faf5}
+.note.warn{border-left-color:var(--warn);background:#fdf9ec}
+.note.bad{border-left-color:var(--bad);background:#fdf3f1}
+.kv{display:grid;grid-template-columns:minmax(110px,160px) 1fr;gap:4px 12px;font-size:.92rem;margin:10px 0}
+.kv .k{color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:#e6ebf2;position:relative;overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--good),#7bc496);border-radius:99px}
+.doc a{display:inline-block;margin:2px 8px 2px 0;color:var(--acc);text-decoration:none;font-size:.85rem;word-break:break-all}
+.doc a:hover{text-decoration:underline}
+.desc{white-space:pre-wrap;font-size:.9rem;background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:10px;max-height:300px;overflow:auto}
+.bubble{background:#eef3fb;border:1px solid #d7e2f5;border-radius:12px;padding:10px 12px;font-size:.9rem;white-space:pre-wrap}
+.tg-btn{display:inline-block;background:var(--acc);color:#fff;border-radius:9px;padding:7px 14px;text-decoration:none;margin-top:6px}
+footer{color:var(--muted);font-size:.82rem;padding:16px}
+.drawer{position:fixed;inset:0;background:rgba(12,18,28,.45);z-index:50;display:flex;justify-content:flex-end}
+.drawer.hidden{display:none}
+.drawer .panel{background:#fff;width:min(720px,100vw);height:100%;overflow:auto;padding:18px;box-shadow:-12px 0 30px rgba(0,0,0,.2)}
+.close{float:right}
+progress-line{display:block}
+.small{font-size:.82rem;color:var(--muted)}
+label.check{display:flex;gap:6px;align-items:center;font-size:.9rem}
+input[type=checkbox]{width:16px;height:16px}
+@media (max-width:640px){
+  .kv{grid-template-columns:1fr}
+  .kv .k{margin-top:4px}
+  .chart-box{height:200px}
+  .drawer .panel{padding:12px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <h1>Tender Monitor — живой поиск закупок</h1>
+    <p>Государственные закупки Беларуси (ГИАС, gias.by) прямо в браузере: поиск, разбор закупки,
+       сравнение вариантов и оценка цены по рынку — без перехода на площадку и без накопления базы.</p>
+    <div class="badges">
+      <span class="badge" id="bMode">режим: определяется…</span>
+      <span class="badge" id="bReq">запросов к ГИАС: 0</span>
+      <span class="badge" id="bTotal">—</span>
+    </div>
+  </div>
+</header>
+<main>
+
+<section class="card">
+  <h2>Живой поиск</h2>
+  <p class="hint">Запрос выполняется на gias.by в момент нажатия: слова ищет поиск самого сайта, регион
+     подставляется из справочника ГИАС, сумма и статус проверяются после получения данных. Карточки
+     раскрываются по мере просмотра — страницы списка хватает для таблицы, полное досье грузится при открытии.</p>
+  <div class="row">
+    <input id="q" placeholder="Слова из названия, например: кровля" style="flex:1;min-width:200px">
+    <select id="region" style="max-width:220px"><option value="">вся Беларусь</option></select>
+    <input id="pmin" inputmode="decimal" placeholder="сумма от" style="width:110px">
+    <input id="pmax" inputmode="decimal" placeholder="сумма до" style="width:110px">
+    <label class="check"><input type="checkbox" id="open" checked> только открытая подача</label>
+    <select id="sort" style="max-width:180px">
+      <option value="new">сначала новые</option>
+      <option value="deadline">сначала срок</option>
+      <option value="price">сначала дешевле</option>
+      <option value="priced">сначала дороже</option>
+    </select>
+    <button class="primary" id="btn">Найти</button>
+  </div>
+  <div id="status" class="hint" style="margin-top:8px" hidden></div>
+  <div class="scroll"><table>
+    <thead><tr><th>в избр.</th><th>№</th><th>Закупка</th><th>Заказчик</th><th>Регион</th><th class="money">Сумма</th><th>Подача до</th><th>Статус</th><th>срав.</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <div class="pager" id="pager"></div>
+</section>
+
+<section class="card">
+  <h2>Аналитика по выдаче</h2>
+  <p class="hint">Строится по результатам последнего поиска (страницы списка — без раскрытия карточек).
+     «Углубить данные» добирает ещё до 4 страниц по 20 записей с паузами, чтобы распределения были
+     представительнее.</p>
+  <div class="stat-grid" id="aggStats"></div>
+  <div class="chart-grid">
+    <div><h3>Закупки по регионам</h3><div class="chart-box"><canvas id="cRegions"></canvas></div></div>
+    <div><h3>По статусам</h3><div class="chart-box"><canvas id="cStatus"></canvas></div></div>
+    <div><h3>По месяцам публикации</h3><div class="chart-box"><canvas id="cMonths"></canvas></div></div>
+    <div><h3>Топ заказчиков по числу закупок</h3><div class="chart-box"><canvas id="cCust"></canvas></div></div>
+  </div>
+  <div class="row"><button id="deepBtn">Углубить данные (+ до 80 записей)</button><span class="small" id="deepInfo"></span></div>
+</section>
+
+<section class="card">
+  <h2>Избранное <span class="small">(хранится в этом браузере)</span></h2>
+  <p class="hint">Отмеченные закупки сохраняются локально и сортируются по дедлайну; у истекающих —
+     предупреждение. Отсюда же открывается полный анализ и сравнение.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>№</th><th>Закупка</th><th class="money">Сумма</th><th>Подача до</th><th></th></tr></thead>
+    <tbody id="favRows"></tbody>
+  </table></div>
+  <div class="row" style="margin-top:8px">
+    <button id="favCsv">Экспорт избранного в CSV</button>
+    <button id="favClear">Очистить</button>
+  </div>
+</section>
+
+<footer>
+  Данные — публичный интерфейс ГИАС (gias.by). Сайт — тестовый стенд проекта tender-monitor:
+  поиск в реальном времени, анализ закупки, сравнение и оценка цены по рынку. Цена «по рынку» —
+  ориентир по похожим закупкам: маржа исполнителей площадка не публикует, поэтому «рентабельность»
+  оценивается как положение цены относительно медианы рынка. Запросы к площадке выполняются с
+  паузами, чтобы не создавать нагрузку.
+</footer>
+</main>
+
+<div class="drawer hidden" id="cardDrawer"><div class="panel" id="cardPanel"></div></div>
+<div class="drawer hidden" id="cmpDrawer"><div class="panel" id="cmpPanel"></div></div>
+<div class="drawer hidden" id="setDrawer"><div class="panel" id="setPanel"></div></div>
+
+<script src="assets/chart.umd.min.js"></script>
+<script>
+"use strict";
+// ============================================================================
+// Состояние и утилиты
+// ============================================================================
+const GIAS = "https://gias.by";
+const LIST_PATH = "/search/api/v1/search/purchases";
+const CARD_PATH = "/purchase/api/v1/purchase/";
+const DIR_REGIONS = "/directory/api/v1/regions";
+const STATE_NAMES = {1:"На рассмотрении в казначействе",2:"Отклонена казначейством",3:"Подача предложений",
+  4:"Рассмотрение предложений",5:"Определение победителя",6:"Отменена",7:"Приостановлена",
+  8:"Признана несостоявшейся",9:"Подписание договора",10:"Договор подписан",11:"Ожидание торгов",
+  12:"Проводятся торги",13:"Предварительный отбор",14:"Утверждение конкурсных документов",
+  15:"Подача документов/сведений",16:"Рассмотрение документов/сведений",17:"Завершена без выбора",18:"Завершена"};
+const SUBMISSION_OPEN = new Set([3, 15]);
+const CURRENCY = {"933":"BYN","974":"BYR","643":"RUB","840":"USD","978":"EUR"};
+const STOPWORDS = new Set(["и","в","на","для","по","из","от","до","при","за","под","услуги","работы","работ",
+  "товары","приобретение","закупка","закупки","объекту","объекта","здания","помещения","текущий","ремонт"]);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const num = (v) => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : null; };
+const money = (p, cur) => (p === null || p === undefined || p === "") ? "не указана"
+  : p.toLocaleString("ru-RU", {minimumFractionDigits:2, maximumFractionDigits:2}) + " " + (cur || "BYN");
+const fmtDT = (isoOrMs) => {
+  if (!isoOrMs) return "—";
+  const d = new Date(isoOrMs);
+  if (isNaN(d)) return String(isoOrMs);
+  return d.toLocaleString("ru-RU", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+};
+const msToISO = (ms) => { try { return new Date(Number(ms)).toISOString(); } catch (e) { return ""; } };
+const chip = (open, status) => `<span class="chip ${open ? "open" : "closed"}">${esc(status || (open ? "подача открыта" : "закрыта"))}</span>`;
+
+const S = {
+  mode: "auto",            // auto | direct | relay | snapshot
+  relay: localStorage.getItem("tm_relay") || "",
+  regions: [],
+  reqCount: 0,
+  lastItems: [],           // выдача последнего поиска (записи списка)
+  cardCache: new Map(),    // giasId -> card (за сеанс, чтобы не дёргать площадку)
+  compare: [],             // до 5 записей списка
+  charts: {},              // Chart.js экземпляры
+};
+
+function setBadge(id, text, cls) { const el = $(id); el.textContent = text; el.className = "badge " + (cls || ""); }
+function bumpReq(n) { S.reqCount += n || 1; setBadge("bReq", "запросов к ГИАС: " + S.reqCount); }
+function note(target, html, cls) { const el = $(target); el.hidden = false; el.innerHTML = `<div class="note ${cls || ""}">${html}</div>`; }
+
+// ============================================================================
+// Клиент ГИАС: напрямую (GET-эндпоинты открыты для браузера) или через
+// ретранслятор (локальный webapp.py), иначе — снимок из data/snapshot.json.
+// ГIAS отвечает Access-Control-Allow-Origin: * на GET, но его preflight на
+// POST-поиск возвращает 403 — поэтому список берётся через ретранслятор,
+// а карточки/справочники — напрямую.
+// ============================================================================
+async function gisGet(path) {
+  const r = await fetch(GIAS + path, {headers: {"Accept": "application/json"}});
+  bumpReq(1);
+  if (!r.ok) throw new Error("ГИАС " + path.slice(0, 40) + ": HTTP " + r.status);
+  return r.json();
+}
+
+async function tryRelayHealth(url) {
+  try {
+    const r = await fetch(url.replace(/\/$/, "") + "/api/health", {headers: {"Accept": "application/json"}});
+    if (!r.ok) return false;
+    const j = await r.json();
+    return j && j.ok === true;
+  } catch (e) { return false; }
+}
+
+async function relaySearch(body) {
+  if (!S.relay) throw new Error("ретранслятор не задан");
+  const r = await fetch(S.relay.replace(/\/$/, "") + "/api/relay", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "Accept": "application/json"},
+    body: JSON.stringify({endpoint: "search", payload: body}),
+  });
+  bumpReq(1);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || "ретранслятор: HTTP " + r.status);
+  return j;
+}
+
+async function gisSearch(body) {
+  // 1) прямая попытка (работает, если у площадки починили preflight
+  //    или в браузере включён разблокировщик CORS);
+  // 2) ретранслятор; 3) снимок обрабатывается отдельно, до этой функции не доходит.
+  try {
+    const r = await fetch(GIAS + LIST_PATH, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Accept": "application/json"},
+      body: JSON.stringify(body),
+    });
+    bumpReq(1);
+    if (r.ok) { S.mode = "direct"; markMode(); return r.json(); }
+  } catch (e) { /* preflight/сеть — ниже по цепочке */ }
+  if (S.relay) return relaySearch(body);
+  throw new Error("no-route");
+}
+
+// Вежливая очередь карточек: не чаще одной в 350 мс, с прогрессом.
+async function getCard(giasId, onProgress) {
+  if (S.cardCache.has(giasId)) return S.cardCache.get(giasId);
+  const direct = await (async () => {
+    try { return await gisGet(CARD_PATH + giasId); }
+    catch (e) {
+      if (S.relay) {
+        const r = await fetch(S.relay.replace(/\/$/, "") + "/api/relay", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({endpoint: "card", id: giasId})});
+        bumpReq(1);
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && !j.error) return j;
+      }
+      throw e;
+    }
+  })();
+  S.cardCache.set(giasId, direct);
+  await sleep(350);
+  if (onProgress) onProgress();
+  return direct;
+}
+
+// ============================================================================
+// Режим соединения
+// ============================================================================
+async function detectMode() {
+  try {
+    S.regions = await gisGet(DIR_REGIONS);
+    fillRegions();
+  } catch (e) {
+    setBadge("bMode", "справочники недоступны — только снимок", "bad");
+  }
+  // прямой поиск?
+  let ok = false;
+  try {
+    const r = await fetch(GIAS + LIST_PATH, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({page: 0, pageSize: 1})});
+    bumpReq(1);
+    ok = r.ok;
+    if (ok) { S.mode = "direct"; }
+  } catch (e) {}
+  if (!ok) {
+    // ретрансляторы: сохранённый + локальные порты webapp.py
+    const cands = [];
+    if (S.relay) cands.push(S.relay);
+    cands.push("http://127.0.0.1:3000", "http://localhost:3000");
+    for (const c of [...new Set(cands)]) {
+      if (await tryRelayHealth(c)) { S.relay = c; localStorage.setItem("tm_relay", c); S.mode = "relay"; ok = true; break; }
+    }
+  }
+  if (!ok) {
+    const snap = await loadSnapshot();
+    if (snap) { S.mode = "snapshot"; }
+    else S.mode = "offline";
+  }
+  markMode();
+}
+
+function markMode() {
+  const m = {direct: ["живой поиск: напрямую с площадки", "ok"],
+             relay: ["живой поиск: через ретранслятор " + S.relay.replace(/^https?:\/\//, ""), "ok"],
+             snapshot: ["снимок от 07.12.2026 — живой поиск недоступен", "warn"],
+             offline: ["нет соединения", "bad"]}[S.mode] || ["неизвестно", ""];
+  setBadge("bMode", "режим: " + m[0], m[1]);
+}
+
+async function loadSnapshot() {
+  try {
+    const r = await fetch("data/snapshot.json");
+    if (!r.ok) return null;
+    const j = await r.json();
+    S.snapshot = j.items || [];
+    setBadge("bTotal", "в снимке: " + S.snapshot.length);
+    return true;
+  } catch (e) { return false; }
+}
+
+function fillRegions() {
+  const sel = $("region");
+  const opts = S.regions.map(r => `<option value="${esc(r.id)}">${esc(r.title)}</option>`).join("");
+  sel.innerHTML = '<option value="">вся Беларусь</option>' + opts;
+}
+
+// ============================================================================
+// Поиск
+// ============================================================================
+function searchBody(page) {
+  const body = {page: page, pageSize: 20, sortField: "dtCreate", sortOrder: "DESC"};
+  const words = ($("q").value || "").trim().slice(0, 200);
+  if (words) body.contextTextSearch = words;
+  if ($("open").checked) body.purchaseState = [3, 15];
+  const rid = $("region").value;
+  if (rid) body.organizatorRegion = [rid];
+  return body;
+}
+
+// Пост-фильтры, которые ГИАС не применяет к ответу: границы суммы и
+// просроченные сроки (площадка держит часть старых закупок «открытыми» годами).
+function postFilter(items) {
+  const pmin = num($("pmin").value), pmax = num($("pmax").value);
+  const onlyOpen = $("open").checked;
+  const now = Date.now();
+  return items.filter(it => {
+    const price = it.sumLot && it.sumLot.sumLot;
+    if (pmin !== null && (price === null || price === undefined || price < pmin)) return false;
+    if (pmax !== null && (price === null || price === undefined || price > pmax)) return false;
+    if (onlyOpen && it.requestDate && Number(it.requestDate) < now) return false;
+    return true;
+  });
+}
+
+function sortItems(items) {
+  const mode = $("sort").value;
+  const arr = items.slice();
+  if (mode === "deadline") arr.sort((a, b) => (a.requestDate || Infinity) - (b.requestDate || Infinity));
+  else if (mode === "price") arr.sort((a, b) => ((a.sumLot && a.sumLot.sumLot) ?? Infinity) - ((b.sumLot && b.sumLot.sumLot) ?? Infinity));
+  else if (mode === "priced") arr.sort((a, b) => ((b.sumLot && b.sumLot.sumLot) ?? -Infinity) - ((a.sumLot && a.sumLot.sumLot) ?? -Infinity));
+  else arr.sort((a, b) => (b.dtCreate || 0) - (a.dtCreate || 0));
+  return arr;
+}
+
+function regionOf(it) {
+  if (it.organizator && it.organizator.region !== null && it.organizator.region !== undefined) {
+    const r = S.regions.find(x => String(x.id) === String(it.organizator.region));
+    if (r) return r.title;
+  }
+  const loc = (it.organizator && it.organizator.location) || "";
+  const m = loc.match(/[А-Яа-яёЁ]+ская обл\.?|[А-Яа-яёЁ]+ский обл\.?|г\. Минск/);
+  return m ? m[0] : (loc.slice(0, 24) || "—");
+}
+
+function itemRow(it) {
+  const open = SUBMISSION_OPEN.has(it.state);
+  const deadlineLeft = it.requestDate ? leftText(Number(it.requestDate)) : "";
+  const inCmp = S.compare.some(x => x.purchaseGiasId === it.purchaseGiasId);
+  return `<tr data-g="${esc(it.purchaseGiasId)}" class="click">
+    <td><input type="checkbox" class="favck" data-g="${esc(it.purchaseGiasId)}" title="в избранное"></td>
+    <td>${esc(it.publicPurchaseNumber || "—")}</td>
+    <td><b>${esc(it.title || "(без названия)")}</b></td>
+    <td class="cust">${esc((it.organizator && it.organizator.name) || "—")}</td>
+    <td>${esc(regionOf(it))}</td>
+    <td class="money">${esc(money(it.sumLot && it.sumLot.sumLot))}</td>
+    <td>${fmtDT(it.requestDate ? msToISO(it.requestDate) : "")}${deadlineLeft ? '<div class="small">' + esc(deadlineLeft) + "</div>" : ""}</td>
+    <td>${chip(open, it.stateName)}</td>
+    <td><input type="checkbox" class="cmpck" data-g="${esc(it.purchaseGiasId)}" ${inCmp ? "checked" : ""} title="к сравнению"></td>
+  </tr>`;
+}
+
+function leftText(deadlineMs) {
+  const ms = deadlineMs - Date.now();
+  if (ms <= 0) return "срок истёк";
+  const h = Math.floor(ms / 3600000);
+  if (h < 1) return "осталось " + Math.floor(ms / 60000) + " мин";
+  if (h < 48) return "осталось " + h + " ч";
+  return "осталось " + Math.floor(h / 24) + " дн";
+}
+
+async function runSearch(page) {
+  page = page || 0;
+  const st = $("status");
+  st.hidden = false;
+  st.innerHTML = "Запрос к gias.by…";
+  $("rows").innerHTML = "";
+  const t0 = performance.now();
+  try {
+    let items;
+    if (S.mode === "snapshot") {
+      items = snapshotFilter();
+      await sleep(150);
+      st.innerHTML = `<div class="note warn">Снимок от 07.12.2026 (не живые данные): подобрано ${items.length}.
+        Живой поиск включается в настройках соединения (локальный ретранслятор).</div>`;
+      renderPage(items, page, true);
+      return;
+    }
+    const data = await gisSearch(searchBody(page));
+    items = postFilter(data.content || []);
+    items = sortItems(items);
+    S.lastItems = items;
+    S.page = page;
+    S.totalRemote = data.totalElements;
+    S.remoteCount = (data.content || []).length;
+    const took = Math.round(performance.now() - t0);
+    st.innerHTML = `Найдено на площадке: <b>${esc(data.totalElements ?? items.length)}</b>, после фильтров: <b>${items.length}</b> · ${esc(took)} мс`
+      + (S.mode === "direct" ? ' · поиск идёт напрямую — хорошо!' : ' · поиск через ретранслятор');
+    renderPage(items, page, false);
+    renderAnalytics();
+  } catch (e) {
+    st.innerHTML = `<div class="note bad">Живой поиск не выполнен: ${esc(e.message === "no-route" ?
+      "браузер не может обратиться к gias.by напрямую (preflight 403), ретранслятор не найден. Запустите локальный ретранслятор: bash start.sh в папке server — или откройте раздел «Соединение» ниже." : e.message)}</div>`;
+  }
+}
+
+function snapshotFilter() {
+  const words = ($("q").value || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const pmin = num($("pmin").value), pmax = num($("pmax").value);
+  const onlyOpen = $("open").checked;
+  const rid = $("region").value;
+  const rtitle = (S.regions.find(r => String(r.id) === String(rid)) || {}).title || "";
+  return sortItems(S.snapshot.filter(t => {
+    const hay = (t.title + " " + t.customer + " " + (t.description || "")).toLowerCase();
+    if (words.length && !words.every(w => hay.includes(w))) return false;
+    if (pmin !== null && (t.price === null || t.price < pmin)) return false;
+    if (pmax !== null && (t.price === null || t.price > pmax)) return false;
+    if (onlyOpen && !t.is_open) return false;
+    if (rtitle && !(t.region || "").includes(rtitle.slice(0, 10))) return false;
+    return true;
+  }));
+}
+
+const PAGE = 20;
+let viewItems = [];
+function renderPage(items, page, isSnapshot) {
+  viewItems = items;
+  const pages = Math.max(1, Math.ceil(items.length / PAGE));
+  const cur = Math.min(page, pages - 1);
+  const slice = items.slice(cur * PAGE, cur * PAGE + PAGE);
+  $("rows").innerHTML = slice.map(itemRow).join("") ||
+    '<tr><td colspan="9">Ничего не найдено. Попробуйте другие слова или ослабьте фильтры.</td></tr>';
+  if (!isSnapshot) {
+    let html = "";
+    const maxP = Math.min(pages, Math.ceil((S.remoteCount || 1) / PAGE));
+    for (let i = 0; i < maxP; i++)
+      html += `<button class="mini pg ${i === cur ? "cur" : ""}" data-p="${i}">${i + 1}</button>`;
+    $("pager").innerHTML = html || "";
+    setBadge("bTotal", "на площадке: " + (S.totalRemote ?? "—"));
+  } else $("pager").innerHTML = "";
+  // восстановить отметки сравнения
+  document.querySelectorAll("#rows .cmpck").forEach(ck => {
+    const it = viewItems.find(x => x.purchaseGiasId === ck.dataset.g);
+    ck.checked = S.compare.some(x => x.purchaseGiasId === ck.dataset.g);
+  });
+}
+
+$("pager").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button.pg");
+  if (b) runSearch(Number(b.dataset.p));
+});
+$("btn").addEventListener("click", () => runSearch(0));
+$("q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") runSearch(0); });
+
+// ============================================================================
+// Карточка закупки: полное досье без перехода на площадку
+// ============================================================================
+function findItem(giasId) {
+  return viewItems.find(x => x.purchaseGiasId === giasId)
+      || S.lastItems.find(x => x.purchaseGiasId === giasId)
+      || S.compare.find(x => x.purchaseGiasId === giasId);
+}
+
+function openDrawer(panelId, drawerId) {
+  $(drawerId).classList.remove("hidden");
+  const p = $(panelId);
+  p.scrollTop = 0;
+  return p;
+}
+document.querySelectorAll(".drawer").forEach(d =>
+  d.addEventListener("click", (ev) => { if (ev.target === d) d.classList.add("hidden"); }));
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") document.querySelectorAll(".drawer").forEach(d => d.classList.add("hidden"));
+});
+
+async function openCard(giasId) {
+  const p = openDrawer("cardPanel", "cardDrawer");
+  const it = findItem(giasId) || {};
+  p.innerHTML = "<p class='hint'>Открываю закупку с площадки…</p>";
+  let card = null;
+  try {
+    card = await getCard(giasId, null);
+  } catch (e) {
+    const snap = (S.snapshot || []).find(x => x.giasId === giasId);
+    if (snap) { card = snapCard(snap); }
+    else {
+      p.innerHTML = `<div class="note bad">Карточка не получена: ${esc(e.message)}.
+        Нажмите «Найти» ещё раз или проверьте соединение в разделе «Соединение».</div>
+        <button class="close" onclick="document.getElementById('cardDrawer').classList.add('hidden')">Закрыть</button>`;
+      return;
+    }
+  }
+  renderCard(p, card, it, giasId);
+}
+
+function snapCard(s) {
+  return {title: s.title, publicPurchaseNumber: s.number, purchaseGiasId: s.giasId,
+    stateName: s.status, state: s.is_open ? 3 : 18,
+    organizator: {name: s.customer, unp: s.unp, location: "", region: null},
+    tenderFormName: s.procedure, sumLot: {sumLot: s.price}, codeCurrencyToEtp: s.currency === "BYN" ? "933" : "933",
+    public_datetime: s.published_at, requestDate: s.deadline_at ? new Date(s.deadline_at).getTime() : null,
+    notes: s.description, lots: [], links: (s.documents || []).map(d => ({name: d.name, link: d.url}))};
+}
+
+function renderCard(p, card, it, giasId) {
+  const org = card.organizator || {};
+  const lots = card.lots || [];
+  const links = card.links || [];
+  const open = SUBMISSION_OPEN.has(card.state);
+  const cur = CURRENCY[String(card.codeCurrencyToEtp || "933")] || "BYN";
+  const pubMs = card.public_datetime || card.dtCreate;
+  const dlMs = card.requestDate;
+  let progress = "";
+  if (dlMs && pubMs) {
+    const total = Number(dlMs) - Number(pubMs), passed = Date.now() - Number(pubMs);
+    const pct = Math.max(0, Math.min(100, Math.round(100 - (passed / total) * 100)));
+    progress = `<div class="k">Осталось срока</div><div><div class="bar"><i style="width:${pct}%"></i></div>
+      <span class="small">${esc(leftText(Number(dlMs)))} из ${Math.max(1, Math.round(total / 86400000))} дн. окна подачи</span></div>`;
+  }
+  const lotsRows = lots.map(l => `<tr><td>${esc(l.lotNumber ?? "")}</td><td>${esc(l.titleLot || "")}</td>
+    <td>${esc(l.volume != null ? l.volume + " " + ((l.unit && l.unit.name) || "") : "")}</td>
+    <td class="money">${esc(l.price != null ? money(l.price) : "—")}</td>
+    <td>${esc(l.deliveryLot || "")}</td></tr>`).join("");
+  const docs = links.filter(l => l.link).map(l =>
+    `<a href="${esc(absUrl(l.link))}" target="_blank" rel="noopener">${esc(l.name || l.link)}${l.description ? " — " + esc(l.description) : ""}</a>`).join("");
+  const okpd = [...new Set(lots.flatMap(l => l.codeOKRB || []))];
+  p.innerHTML = `
+    <button class="close" onclick="document.getElementById('cardDrawer').classList.add('hidden')">Закрыть</button>
+    <h2 style="margin-right:70px">${esc(card.title || it.title || "")}</h2>
+    <div class="badges" style="margin-bottom:10px">
+      <span class="badge ${open ? "ok" : "bad"}">${esc(card.stateName || STATE_NAMES[card.state] || "")}</span>
+      <span class="badge">${esc(card.publicPurchaseNumber || it.publicPurchaseNumber || "")}</span>
+    </div>
+    <div class="kv">
+      <span class="k">Заказчик</span><span>${esc(org.name || "—")}${org.unp ? " (УНП " + esc(org.unp) + ")" : ""}</span>
+      <span class="k">Адрес</span><span>${esc(org.location || "—")}</span>
+      <span class="k">Регион</span><span>${esc(regionOf({organizator: org}))}</span>
+      <span class="k">Процедура</span><span>${esc(card.tenderFormName || "—")}</span>
+      <span class="k">Сумма лотов</span><span><b>${esc(money((card.sumLot || {}).sumLot, cur))}</b></span>
+      <span class="k">Публикация</span><span>${esc(fmtDT(pubMs ? msToISO(pubMs) : card.public_datetime))}</span>
+      <span class="k">Подача до</span><span>${esc(fmtDT(dlMs ? msToISO(dlMs) : ""))}</span>
+      ${progress}
+      ${okpd.length ? '<span class="k">Коды ОКРБ</span><span>' + esc(okpd.join(", ")) + "</span>" : ""}
+      ${card.notes ? '<span class="k">Примечания</span><span>' + esc(String(card.notes)).slice(0, 400) + "</span>" : ""}
+      ${card.participantRequirements ? '<span class="k">Требования</span><span>' + esc(String(card.participantRequirements)).slice(0, 300) + "</span>" : ""}
+    </div>
+    ${lots.length ? `<h3>Лоты</h3><div class="scroll"><table>
+      <thead><tr><th>№</th><th>Предмет</th><th>Объём</th><th class="money">Цена за ед.</th><th>Поставка</th></tr></thead>
+      <tbody>${lotsRows}</tbody></table></div>` : (card.notes ? '<h3>Описание</h3><div class="desc">' + esc(String(card.notes)) + "</div>" : "")}
+    ${docs ? `<h3>Документы</h3><div class="doc">${docs}</div>` : ""}
+    <h3>Оценка цены по рынку</h3>
+    <p class="hint">Живой поиск похожих закупок по словам из названия: сравниваем цену этой закупки с
+       медианой рынка. Маржу исполнителей ГИАС не публикует, поэтому «рентабельность» — это положение
+       цены относительно похожих закупок.</p>
+    <div class="row"><button class="primary" id="benchBtn">Оценить цену по рынку</button>
+      <span class="small" id="benchInfo"></span></div>
+    <div class="chart-box" id="benchBox" hidden><canvas id="benchChart"></canvas></div>
+    <div id="benchVerdict"></div>
+    <h3>Похожие закупки</h3>
+    <div id="similarOut"><span class="small">Нажмите «Оценить цену по рынку» — список похожих появится вместе с диаграммой.</span></div>
+    <div class="row" style="margin-top:14px">
+      <button id="favBtn">${isFav(card.publicPurchaseNumber || it.publicPurchaseNumber) ? "★ В избранном" : "☆ В избранное"}</button>
+      <button id="cmpBtn">Добавить к сравнению</button>
+      <a class="tg-btn" href="https://gias.by/gias/#/purchase/current/${esc(card.purchaseGiasId || giasId)}" target="_blank" rel="noopener" style="font-size:.85rem">оригинал на gias.by</a>
+    </div>`;
+  $("benchBtn").onclick = () => benchmark(card, giasId);
+  $("favBtn").onclick = () => { toggleFav(card, it); openCard(giasId); };
+  $("cmpBtn").onclick = () => { addToCompare(it.purchaseGiasId ? it : {purchaseGiasId: giasId, title: card.title, publicPurchaseNumber: card.publicPurchaseNumber, organizator: card.organizator, sumLot: card.sumLot, state: card.state, stateName: card.stateName, requestDate: dlMs, dtCreate: pubMs}); };
+}
+
+function absUrl(u) { return /^https?:\/\//.test(u) ? u : GIAS + u; }
+
+function benchWords(card) {
+  const raw = [card.title].concat((card.lots || []).map(l => l.titleLot)).join(" ");
+  const words = raw.toLowerCase().replace(/[^а-яёa-z0-9 ]+/gi, " ").split(/\s+/)
+    .filter(w => w.length >= 4 && !STOPWORDS.has(w));
+  return [...new Set(words)].slice(0, 3).join(" ");
+}
+
+async function benchmark(card, giasId) {
+  const info = $("benchInfo"), verdict = $("benchVerdict");
+  const words = benchWords(card);
+  if (!words) { verdict.innerHTML = '<div class="note warn">В названии нет содержательных слов для поиска похожих.</div>'; return; }
+  info.textContent = "ищу похожие закупки: «" + words + "»…";
+  const body = {page: 0, pageSize: 30, sortField: "dtCreate", sortOrder: "DESC", contextTextSearch: words};
+  let items = [];
+  try {
+    if (S.mode === "snapshot") items = snapshotFilter().slice(0, 30);
+    else {
+      const data = await gisSearch(body);
+      items = (data.content || []).filter(x => x.purchaseGiasId !== giasId && x.sumLot && x.sumLot.sumLot);
+    }
+  } catch (e) { verdict.innerHTML = '<div class="note bad">Похожие не найдены: ' + esc(e.message) + "</div>"; return; }
+  const prices = items.map(x => x.sumLot.sumLot).filter(x => x != null && isFinite(x));
+  if (prices.length < 3) {
+    verdict.innerHTML = `<div class="note warn">Похожих закупок с ценой мало (${prices.length}) — оценка ненадёжна.
+      Попробуйте позже или поищите вручную.</div>`;
+    renderSimilar(items, words);
+    return;
+  }
+  const self = card.sumLot && card.sumLot.sumLot;
+  const sorted = prices.slice().sort((a, b) => a - b);
+  const med = sorted[Math.floor(sorted.length / 2)];
+  const avg = prices.reduce((a, b) => a + b, 0) / prices.length;
+  const below = self != null ? Math.round(100 * sorted.filter(x => x <= self).length / sorted.length) : null;
+  // гистограмма: до 8 корзин
+  const lo = sorted[0], hi = sorted[sorted.length - 1];
+  const NB = 8, w = Math.max((hi - lo) / NB, 0.01);
+  const bins = Array(NB).fill(0);
+  prices.forEach(x => { const i = Math.min(NB - 1, Math.floor((x - lo) / w)); bins[i]++; });
+  const labels = bins.map((_, i) => Math.round(lo + i * w).toLocaleString("ru-RU"));
+  const selfBin = self != null ? Math.min(NB - 1, Math.floor((self - lo) / w)) : -1;
+  if (window.Chart) {
+    $("benchBox").hidden = false;
+    if (S.charts.bench) S.charts.bench.destroy();
+    S.charts.bench = new Chart($("benchChart"), {
+      type: "bar",
+      data: {labels: labels.map(l => "≈" + l), datasets: [{
+        label: "похожие закупки, количество",
+        data: bins,
+        backgroundColor: bins.map((_, i) => i === selfBin ? "#1d63d8" : "#9fc2f2"),
+      }]},
+      options: {responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {display: false}, tooltip: {callbacks: {title: (c) => "цены " + c[0].label + " BYN"}}},
+        scales: {y: {title: {display: true, text: "шт."}, beginAtZero: true},
+                 x: {title: {display: true, text: "диапазон цены, BYN (синий — эта закупка)"}, ticks: {maxRotation: 45}}}}
+    });
+  }
+  const diff = self != null && med ? Math.round((self - med) / med * 100) : null;
+  verdict.innerHTML = `<div class="note ${self != null && diff > 25 ? "warn" : "ok"}">
+    Похожих с ценой: <b>${prices.length}</b> · медиана: <b>${esc(money(med))}</b> · среднее: ${esc(money(Math.round(avg * 100) / 100))} ·
+    мин/макс: ${esc(money(lo))} — ${esc(money(hi))}
+    ${self != null ? `<br>Эта закупка: <b>${esc(money(self))}</b> —
+      <b>${diff > 0 ? "дороже медианы на " + diff + "%" : "дешевле медианы на " + Math.abs(diff) + "%"}</b>, выше ${below}% похожих по цене.` :
+      "Цена этой закупки не указана — сравнивайте лоты."}
+  </div>`;
+  info.textContent = "";
+  renderSimilar(items, words);
+}
+
+function renderSimilar(items, words) {
+  const out = $("similarOut");
+  out.innerHTML = items.slice(0, 5).map(x => `<div class="row" style="margin:6px 0">
+    <span style="flex:1"><b>${esc(x.title || "")}</b> <span class="small">${esc((x.organizator && x.organizator.name) || "")}</span></span>
+    <span class="money">${esc(money(x.sumLot && x.sumLot.sumLot))}</span>
+    <button class="mini" data-sim="${esc(x.purchaseGiasId)}">анализ</button>
+    <button class="mini" data-simcmp="${esc(x.purchaseGiasId)}">к сравнению</button></div>`).join("") ||
+    '<span class="small">Ничего похожего не нашлось.</span>';
+  out.onclick = (ev) => {
+    const a = ev.target.closest("[data-sim]"), b = ev.target.closest("[data-simcmp]");
+    if (a) openCard(a.dataset.sim);
+    if (b) { const it = findItem(b.dataset.simcmp) || {purchaseGiasId: b.dataset.simcmp}; addToCompare(it); }
+  };
+}
+
+// ============================================================================
+// Сравнение закупок
+// ============================================================================
+function addToCompare(it) {
+  if (!it || !it.purchaseGiasId) return;
+  if (S.compare.some(x => x.purchaseGiasId === it.purchaseGiasId)) S.compare = S.compare.filter(x => x.purchaseGiasId !== it.purchaseGiasId);
+  else { if (S.compare.length >= 5) return alert("Не больше 5 закупок в сравнении"); S.compare.push(it); }
+  renderCompare();
+}
+
+async function renderCompare() {
+  document.querySelectorAll("#rows .cmpck").forEach(ck => {
+    ck.checked = S.compare.some(x => x.purchaseGiasId === ck.dataset.g);
+  });
+  if (!S.compare.length) { $("cmpDrawer").classList.add("hidden"); return; }
+  const p = openDrawer("cmpPanel", "cmpDrawer");
+  p.innerHTML = "<p class='hint'>Готовлю сравнение: раскрываю карточки для полных данных…</p>";
+  // карточки — чтобы показать процедуру, лоты, документы; вежливо, по очереди
+  for (const it of S.compare) {
+    if (!S.cardCache.has(it.purchaseGiasId)) {
+      try { await getCard(it.purchaseGiasId, null); } catch (e) { /* без карточки тоже сравним */ }
+    }
+  }
+  const rows = [];
+  const line = (name, fn) => rows.push(`<tr><td class="cust">${esc(name)}</td>${S.compare.map(x => `<td>${fn(x)}</td>`).join("")}</tr>`);
+  const cards = S.compare.map(x => S.cardCache.get(x.purchaseGiasId));
+  const prices = S.compare.map(x => (x.sumLot && x.sumLot.sumLot) ?? ((cards[S.compare.indexOf(x)] || {}).sumLot || {}).sumLot);
+  const base = prices.find(x => x != null);
+  line("Закупка", x => `<b>${esc(x.title || "")}</b>`);
+  line("Номер", x => esc(x.publicPurchaseNumber || "—"));
+  line("Заказчик", x => esc((x.organizator && x.organizator.name) || "—") + ((x.organizator && x.organizator.unp) ? ' <span class="small">УНП ' + esc(x.organizator.unp) + "</span>" : ""));
+  line("Регион", x => esc(regionOf(x)));
+  line("Процедура", x => { const c = S.cardCache.get(x.purchaseGiasId); return esc((c && c.tenderFormName) || "—"); });
+  line("Сумма", x => { const v = (x.sumLot && x.sumLot.sumLot) ?? ((S.cardCache.get(x.purchaseGiasId) || {}).sumLot || {}).sumLot;
+    return "<b>" + esc(money(v)) + "</b>" + (base && v != null && v !== base ? ' <span class="small">' + (v > base ? "+" : "") + Math.round((v - base) / base * 100) + "% к первой</span>" : ""); });
+  line("Подача до", x => esc(fmtDT(x.requestDate ? msToISO(x.requestDate) : "")) + (x.requestDate ? '<div class="small">' + esc(leftText(Number(x.requestDate))) + "</div>" : ""));
+  line("Статус", x => chip(SUBMISSION_OPEN.has(x.state), x.stateName));
+  line("Лотов", x => { const c = S.cardCache.get(x.purchaseGiasId); return String(c && c.lots ? c.lots.length : "—"); });
+  line("Документов", x => { const c = S.cardCache.get(x.purchaseGiasId); return String(c && c.links ? c.links.filter(l => l.link).length : "—"); });
+  p.innerHTML = `
+    <button class="close" onclick="document.getElementById('cmpDrawer').classList.add('hidden')">Закрыть</button>
+    <h2>Сравнение закупок (${S.compare.length})</h2>
+    <div class="scroll"><table><thead><tr><th>Поле</th>${S.compare.map(x => `<th>${esc((x.publicPurchaseNumber || "").slice(0, 10))}</th>`).join("")}</tr></thead>
+    <tbody>${rows.join("")}</tbody></table></div>
+    ${prices.filter(x => x != null).length >= 2 ? '<h3>Суммы лотов</h3><div class="chart-box"><canvas id="cmpChart"></canvas></div>' : ""}
+    <div class="row" style="margin-top:10px"><button onclick="S.compare=[];renderCompare()">Очистить сравнение</button></div>`;
+  if (window.Chart && prices.filter(x => x != null).length >= 2) {
+    if (S.charts.cmp) S.charts.cmp.destroy();
+    S.charts.cmp = new Chart($("cmpChart"), {
+      type: "bar",
+      data: {labels: S.compare.map(x => "№" + (x.publicPurchaseNumber || "?")),
+             datasets: [{label: "сумма, BYN", data: prices.map(x => x ?? 0),
+                         backgroundColor: prices.map((x, i) => i === prices.findIndex(v => v != null) ? "#1d63d8" : "#9fc2f2")}]},
+      options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}},
+                scales: {y: {beginAtZero: true, ticks: {callback: (v) => v.toLocaleString("ru-RU")}}}}
+    });
+  }
+}
+
+// ============================================================================
+// Аналитика по выдаче
+// ============================================================================
+function aggregate(items) {
+  const now = Date.now();
+  const prices = items.map(x => x.sumLot && x.sumLot.sumLot).filter(x => x != null).sort((a, b) => a - b);
+  const med = prices.length ? prices[Math.floor(prices.length / 2)] : null;
+  const regions = {}, statuses = {}, months = {}, custs = {};
+  items.forEach(x => {
+    const r = regionOf(x); regions[r] = (regions[r] || 0) + 1;
+    const s = x.stateName || STATE_NAMES[x.state] || "?"; statuses[s] = (statuses[s] || 0) + 1;
+    if (x.dtCreate) { const d = new Date(Number(x.dtCreate)); months[d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")] = (months[d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")] || 0) + 1; }
+    const c = (x.organizator && x.organizator.name) || "?"; custs[c] = (custs[c] || 0) + 1;
+  });
+  const soon = items.filter(x => x.requestDate && Number(x.requestDate) > now && Number(x.requestDate) - now < 48 * 3600000).length;
+  return {med, prices, regions, statuses, months, custs, soon, sum: prices.reduce((a, b) => a + b, 0)};
+}
+
+function mkChart(id, cfg) {
+  if (!window.Chart) return;
+  if (S.charts[id]) S.charts[id].destroy();
+  S.charts[id] = new Chart($(id), cfg);
+}
+
+function renderAnalytics() {
+  const items = S.lastItems;
+  if (!items.length) return;
+  const a = aggregate(items);
+  $("aggStats").innerHTML = [
+    [items.length, "закупок в выдаче"],
+    [a.prices.length ? money(Math.round(a.sum / a.prices.length * 100) / 100) : "—", "средняя сумма"],
+    [a.med != null ? money(a.med) : "—", "медианная сумма"],
+    [a.soon, "истекают в 48 ч"],
+  ].map(([v, t]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join("");
+  const top = (obj, n) => Object.entries(obj).sort((x, y) => y[1] - x[1]).slice(0, n);
+  mkChart("cRegions", {type: "bar", data: {labels: top(a.regions, 8).map(e => e[0]),
+    datasets: [{label: "закупок", data: top(a.regions, 8).map(e => e[1]), backgroundColor: "#9fc2f2"}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true}}}});
+  mkChart("cStatus", {type: "doughnut", data: {labels: top(a.statuses, 6).map(e => e[0]),
+    datasets: [{data: top(a.statuses, 6).map(e => e[1]), backgroundColor: ["#1d63d8", "#7bc496", "#e0a93e", "#c96a6a", "#8f7cc9", "#64b6c9"]}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {position: "right"}}}});
+  const mkeys = Object.keys(a.months).sort();
+  mkChart("cMonths", {type: "line", data: {labels: mkeys,
+    datasets: [{label: "опубликовано", data: mkeys.map(k => a.months[k]), borderColor: "#1d63d8", backgroundColor: "#dbe9ff", fill: true, tension: .3}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true}}}});
+  mkChart("cCust", {type: "bar", data: {labels: top(a.custs, 6).map(e => e[0].slice(0, 38)),
+    datasets: [{label: "закупок", data: top(a.custs, 6).map(e => e[1]), backgroundColor: "#7bc496"}]},
+    options: {indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {beginAtZero: true}}}});
+}
+
+$("deepBtn").addEventListener("click", async () => {
+  if (S.mode === "snapshot") { $("deepInfo").textContent = "в снимке больше нет данных — включите живой режим"; return; }
+  $("deepBtn").disabled = true;
+  let added = 0;
+  try {
+    for (let p = 1; p <= 4; p++) {
+      const data = await gisSearch(Object.assign(searchBody(0), {page: p}));
+      const items = postFilter(data.content || []);
+      if (!items.length) break;
+      S.lastItems = S.lastItems.concat(items);
+      added += items.length;
+      $("deepInfo").textContent = `добрано ${added}…`;
+      await sleep(500);
+    }
+    renderAnalytics();
+    $("deepInfo").textContent = `готово: в аналитике ${S.lastItems.length} записей`;
+  } catch (e) { $("deepInfo").textContent = "ошибка: " + e.message; }
+  $("deepBtn").disabled = false;
+});
+
+// ============================================================================
+// Избранное (localStorage)
+// ============================================================================
+function loadFav() { try { return JSON.parse(localStorage.getItem("tm_fav") || "[]"); } catch (e) { return []; } }
+function saveFav(list) { localStorage.setItem("tm_fav", JSON.stringify(list)); }
+function isFav(number) { return loadFav().some(x => x.number === number); }
+
+function toggleFav(card, it) {
+  const number = card.publicPurchaseNumber || it.publicPurchaseNumber;
+  const list = loadFav();
+  if (list.some(x => x.number === number)) saveFav(list.filter(x => x.number !== number));
+  else saveFav(list.concat([{
+    number, giasId: card.purchaseGiasId || it.purchaseGiasId, title: card.title || it.title,
+    customer: (card.organizator || {}).name || (it.organizator || {}).name || "",
+    unp: (card.organizator || {}).unp || "", price: (card.sumLot || {}).sumLot ?? (it.sumLot || {}).sumLot,
+    deadline: card.requestDate || it.requestDate || null, region: regionOf({organizator: card.organizator || it.organizator || {}}),
+  }]));
+  renderFavorites();
+}
+
+function renderFavorites() {
+  const list = loadFav().sort((a, b) => (a.deadline || Infinity) - (b.deadline || Infinity));
+  $("favRows").innerHTML = list.map(f => {
+    const soon = f.deadline && Number(f.deadline) - Date.now() < 24 * 3600000 && Number(f.deadline) > Date.now();
+    return `<tr data-fg="${esc(f.giasId)}" class="click">
+      <td>${esc(f.number)}</td>
+      <td><b>${esc(f.title)}</b><div class="cust">${esc(f.customer)}${f.unp ? " · УНП " + esc(f.unp) : ""}</div></td>
+      <td class="money">${esc(money(f.price))}</td>
+      <td>${esc(fmtDT(f.deadline ? msToISO(f.deadline) : ""))} ${soon ? '<span class="chip warn">истекает</span>' : ""}</td>
+      <td><button class="mini" data-fdel="${esc(f.number)}">убрать</button></td></tr>`;
+  }).join("") || '<tr><td colspan="5">Пусто — отметьте галочки «в избр.» в результатах поиска.</td></tr>';
+  $("favRows").onclick = (ev) => {
+    const del = ev.target.closest("[data-fdel]");
+    if (del) { saveFav(loadFav().filter(x => x.number !== del.dataset.fdel)); renderFavorites(); return; }
+    const tr = ev.target.closest("tr[data-fg]");
+    if (tr) openCard(tr.dataset.fg);
+  };
+}
+
+$("favCsv").addEventListener("click", () => {
+  const rows = [["номер", "закупка", "заказчик", "УНП", "сумма", "подача до", "регион"]]
+    .concat(loadFav().map(f => [f.number, f.title, f.customer, f.unp, f.price ?? "", f.deadline ? fmtDT(msToISO(f.deadline)) : "", f.region]));
+  const csv = "\uFEFF" + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.download = "tender-monitor-izbrannoe.csv";
+  a.click();
+});
+
+$("favClear").addEventListener("click", () => { if (confirm("Очистить избранное?")) { saveFav([]); renderFavorites(); } });
+
+// клики по таблице результатов: открытие карточки, отметки
+$("rows").addEventListener("click", (ev) => {
+  const tr = ev.target.closest("tr[data-g]");
+  if (!tr) return;
+  if (ev.target.matches(".favck") || ev.target.matches(".cmpck")) return;
+  openCard(tr.dataset.g);
+});
+$("rows").addEventListener("change", (ev) => {
+  const it = viewItems.find(x => x.purchaseGiasId === ev.target.dataset.g);
+  if (!it) return;
+  if (ev.target.matches(".favck")) {
+    if (ev.target.checked) {
+      const card = S.cardCache.get(it.purchaseGiasId) || {purchaseGiasId: it.purchaseGiasId, title: it.title, organizator: it.organizator, sumLot: it.sumLot, requestDate: it.requestDate, publicPurchaseNumber: it.publicPurchaseNumber};
+      if (!isFav(it.publicPurchaseNumber)) toggleFav(card, it);
+    } else saveFav(loadFav().filter(x => x.number !== it.publicPurchaseNumber));
+    renderFavorites();
+  }
+  if (ev.target.matches(".cmpck")) addToCompare(it);
+});
+
+// ============================================================================
+// Соединение (настройки)
+// ============================================================================
+$("bMode").style.cursor = "pointer";
+$("bMode").addEventListener("click", openSettings);
+
+function openSettings() {
+  const p = openDrawer("setPanel", "setDrawer");
+  p.innerHTML = `
+    <button class="close" onclick="document.getElementById('setDrawer').classList.add('hidden')">Закрыть</button>
+    <h2>Соединение с площадкой</h2>
+    <div class="note">Справочники и карточки ГИАС открыты для браузера (CORS разрешён). Поисковый запрос
+      (POST) площадка блокирует некорректным preflight (403) — это её настройка, обойти её мы не стали.
+      Поэтому поиск выполняется через ретранслятор: свой локальный сервер webapp.py (15 строк кода,
+      ничего не хранит) или прямой режим, если у площадки поправят CORS.</div>
+    <h3>Как включить живой поиск</h3>
+    <div class="desc">cd server
+DATA_DIR=./data PORT=3000 bash start.sh
+# затем на сайте: режим «ретранслятор», адрес http://127.0.0.1:3000 → Проверить</div>
+    <h3>Режим</h3>
+    <div class="row">
+      <select id="setMode">
+        <option value="auto" ${S.mode === "auto" ? "selected" : ""}>авто (напрямую → ретранслятор → снимок)</option>
+        <option value="direct" ${S.mode === "direct" ? "selected" : ""}>напрямую с площадки</option>
+        <option value="relay" ${S.mode === "relay" ? "selected" : ""}>через ретранслятор</option>
+        <option value="snapshot" ${S.mode === "snapshot" ? "selected" : ""}>снимок от 07.12.2026</option>
+      </select>
+      <input id="setRelay" placeholder="адрес ретранслятора" value="${esc(S.relay)}" style="flex:1;min-width:180px">
+      <button class="primary" id="setCheck">Проверить</button>
+    </div>
+    <div id="setOut"></div>
+    <p class="hint">Публичные CORS-прокси проверены и отклонены: corsproxy.io, allorigins, cors.lol,
+      cors.eu.org, corsfix — лимиты или требование регистрации. Ретранслятор лучше свой.</p>`;
+  $("setCheck").onclick = async () => {
+    S.relay = $("setRelay").value.trim().replace(/\/$/, "");
+    localStorage.setItem("tm_relay", S.relay);
+    S.mode = $("setMode").value;
+    const out = $("setOut");
+    out.innerHTML = "проверяю…";
+    const direct = await (async () => { try {
+      const r = await fetch(GIAS + LIST_PATH, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({page: 0, pageSize: 1})});
+      bumpReq(1); return r.ok;
+    } catch (e) { return false; } })();
+    const relay = S.relay ? await tryRelayHealth(S.relay) : false;
+    out.innerHTML = direct ? '<div class="note ok">Прямой поиск работает — площадка отвечает!</div>'
+      : relay ? '<div class="note ok">Ретранслятор отвечает (' + esc(S.relay) + ") — живой поиск готов.</div>"
+      : '<div class="note warn">Прямой поиск заблокирован preflight, ретранслятор не отвечает. Запустите сервер из папки server.</div>';
+    if (!direct && relay) S.mode = "relay";
+    if (direct) S.mode = "direct";
+    markMode();
+  };
+}
+
+// ============================================================================
+// Старт
+// ============================================================================
+(async function init() {
+  renderFavorites();
+  await detectMode();
+  await runSearch(0);
+})();
+</script>
+</body>
+</html>
+
+
+
