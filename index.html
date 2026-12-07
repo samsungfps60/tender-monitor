@@ -674,6 +674,20 @@ $("auto").addEventListener("change", () => {
 });
 $("autoEvery").addEventListener("change", () => { if (AUTO.timer) startAuto(); });
 
+// Разрешение на уведомления браузер показывает только после действия
+// пользователя — попросим при первом клике по странице, если живой режим
+// включён и автообновление работает. Ручное включение галочки тоже спросит.
+function askNotifyOnce() {
+  document.removeEventListener("click", askNotifyOnce);
+  try {
+    if ("Notification" in window && Notification.permission === "default" &&
+        (S.mode === "direct" || S.mode === "relay") && AUTO.timer) {
+      Notification.requestPermission();
+    }
+  } catch (e) {}
+}
+document.addEventListener("click", askNotifyOnce);
+
 // ============================================================================
 // Карточка закупки: полное досье без перехода на площадку
 // ============================================================================
