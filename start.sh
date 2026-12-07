@@ -4,7 +4,7 @@
 #   http://127.0.0.1:3000  — сервер: ретранслятор поиска + версия с фильтрами
 # Сайт сам находит ретранслятор и переходит в живой режим.
 set -e
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 cd "$ROOT/server"
 python3 -c "import requests" 2>/dev/null || pip install --quiet -r requirements.txt
 cd "$ROOT"
@@ -15,4 +15,4 @@ echo
 echo "  сайт-агрегатор:  http://127.0.0.1:${SITE_PORT:-8899}"
 echo "  ретранслятор:    http://127.0.0.1:${PORT:-3000}  (api/relay)"
 echo
-PORT="${PORT:-3000}" DATA_DIR="${DATA_DIR:-./server/data}" exec python3 server/webapp.py
+PORT="${PORT:-3000}" DATA_DIR="${DATA_DIR:-$ROOT/server/data}" exec python3 "$ROOT/server/webapp.py"
