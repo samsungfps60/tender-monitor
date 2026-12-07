@@ -97,6 +97,7 @@ input[type=checkbox]{width:16px;height:16px}
   </div>
 </header>
 <main>
+<div id="relayBanner" class="note warn" hidden></div>
 
 <section class="card">
   <h2>Живой поиск</h2>
@@ -311,8 +312,9 @@ async function detectMode() {
     if (ok) { S.mode = "direct"; }
   } catch (e) {}
   if (!ok) {
-    // ретрансляторы: сохранённый + локальные порты webapp.py
+    // ретрансляторы: текущий источник (локальный стенд), сохранённый, локальные порты
     const cands = [];
+    if (location.protocol === "http:") cands.push(location.origin);
     if (S.relay) cands.push(S.relay);
     cands.push("http://127.0.0.1:3000", "http://localhost:3000");
     for (const c of [...new Set(cands)]) {
@@ -333,6 +335,17 @@ function markMode() {
              snapshot: ["снимок от 07.12.2026 — живой поиск недоступен", "warn"],
              offline: ["нет соединения", "bad"]}[S.mode] || ["неизвестно", ""];
   setBadge("bMode", "режим: " + m[0], m[1]);
+  const b = $("relayBanner");
+  if (b) {
+    b.hidden = !(S.mode === "snapshot" || S.mode === "offline");
+    if (!b.hidden) b.innerHTML = `<b>Поиск по снимку от 07.12.2026 — живой поиск включается одной командой.</b>
+      Площадка ГИАС блокирует поисковый запрос со сторонних страниц (предзапрос CORS отвечает 403) —
+      это её настройка, корректно обойти её нельзя. Скачайте репозиторий
+      (<a href="https://github.com/samsungfps60/tender-monitor" target="_blank" rel="noopener" style="color:var(--acc)">github.com/samsungfps60/tender-monitor</a>)
+      и запустите в его корне <b>bash start.sh</b>, затем откройте <b>http://127.0.0.1:3000</b> —
+      тот же сайт с живым поиском (сайт и ретранслятор — один процесс, без CORS).
+      Карточки и здесь открываются вживую: площадка разрешает GET-запросы.`;
+  }
 }
 
 async function loadSnapshot() {
@@ -457,7 +470,7 @@ async function runSearch(page) {
     renderAnalytics();
   } catch (e) {
     st.innerHTML = `<div class="note bad">Живой поиск не выполнен: ${esc(e.message === "no-route" ?
-      "браузер не может обратиться к gias.by напрямую (preflight 403), ретранслятор не найден. Запустите локальный стенд: bash start.sh в корне репозитория (сайт + ретранслятор одной командой) — или откройте раздел «Соединение»." : e.message)}</div>`;
+      "gias.by недоступен напрямую (preflight 403), ретранслятор не отвечает. Включите живой поиск: bash start.sh в корне репозитория → откройте http://127.0.0.1:3000. Справочники и карточки на этой странице работают вживую в любом случае." : e.message)}</div>`;
   }
 }
 
@@ -928,11 +941,12 @@ function openSettings() {
     <h3>Как включить живой поиск</h3>
     <div class="desc"># в корне репозитория (клон github.com/samsungfps60/tender-monitor):
 bash start.sh
-# → сайт-агрегатор: http://127.0.0.1:8899  (сразу в живом режиме)
-# → ретранслятор:   http://127.0.0.1:3000  (эту страницу можно закрыть)</div>
-    <p class="hint">С открытой страницей http://127.0.0.1:8899 поиск идёт вживую через ваш
-       ретранслятор. Публичная страница GitHub Pages тоже попробует ретранслятор на localhost,
-       но жёсткие браузеры могут блокировать такой переход — тогда пользуйтесь локальным адресом.</p>
+# → http://127.0.0.1:3000 — тот же сайт, но с живым поиском.
+#   Сайт и ретранслятор — один процесс, без CORS.</div>
+    <p class="hint">На локальной странице поиск идёт вживую: сервер сам раздаёт сайт и принимает
+       поисковые запросы браузера. Публичная страница GitHub Pages тоже пробует найти ретранслятор
+       на localhost, но часть браузеров блокирует переход с публичного https на локальный http
+       (Private Network Access) — тогда пользуйтесь адресом http://127.0.0.1:3000.</p>
     <h3>Режим</h3>
     <div class="row">
       <select id="setMode">

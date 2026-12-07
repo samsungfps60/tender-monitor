@@ -45,6 +45,13 @@ DB_PATH = DATA_DIR / "tenders.sqlite3"
 FILTERS_PATH = DATA_DIR / "filters.json"
 PAGE_FILE = BASE_DIR / "page.html"
 PORT = int(os.environ.get("PORT") or 3000)
+# Папка сайта-агрегатора (index.html, assets/, data/). Если задана — сервер
+# раздаёт и сайт: один процесс на одном порту, браузер не встречает ни CORS,
+# ни Private Network Access.
+SITE_DIR = os.environ.get("SITE_DIR") or ""
+SITE_MIME = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
+             ".json": "application/json; charset=utf-8", ".css": "text/css; charset=utf-8",
+             ".svg": "image/svg+xml", ".png": "image/png", ".map": "application/json"}
 
 # Демо-фильтры создаются при первом запуске; дальше список живёт в $DATA_DIR.
 DEMO_FILTERS = [
@@ -343,6 +350,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_site_file(self, path: str) -> None:
+        rel = "index.html" if path == "/" else path.lstrip("/")
+        target = (Path(SITE_DIR) / rel).resolve()
+        base = Path(SITE_DIR).resolve()
+        if not (target.is_relative_to(base) and target.is_file()):
+            return self.send_json({"error": "нет такого адреса"}, 404)
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", SITE_MIME.get(target.suffix, "application/octet-stream"))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def read_json(self) -> dict:
         length = min(int(self.headers.get("Content-Length") or 0), MAX_BODY)
         if length <= 0:
@@ -360,7 +381,9 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         path, query = url.path, decode_query(parse_qs(url.query, keep_blank_values=True))
         try:
-            if path == "/":
+            if SITE_DIR and (path == "/" or path.startswith("/assets/") or path.startswith("/data/")):
+                return self.send_site_file(path)
+            if path == "/" or path == "/ui":
                 return self.send_page()
             if path == "/robots.txt":
                 body = b"User-agent: *\nDisallow: /\n"
