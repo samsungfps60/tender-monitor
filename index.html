@@ -480,6 +480,8 @@ function snapshotFilter() {
   const onlyOpen = $("open").checked;
   const rid = $("region").value;
   const rtitle = (S.regions.find(r => String(r.id) === String(rid)) || {}).title || "";
+  // Снимок хранит свою форму записи — приводим её к форме ответа ГИАС,
+  // чтобы таблица, карточки и сравнение работали без отличий в коде.
   return sortItems(S.snapshot.filter(t => {
     const hay = (t.title + " " + t.customer + " " + (t.description || "")).toLowerCase();
     if (words.length && !words.every(w => hay.includes(w))) return false;
@@ -488,7 +490,17 @@ function snapshotFilter() {
     if (onlyOpen && !t.is_open) return false;
     if (rtitle && !(t.region || "").includes(rtitle.slice(0, 10))) return false;
     return true;
-  }));
+  }).map(t => ({
+    purchaseGiasId: t.giasId,
+    publicPurchaseNumber: t.number,
+    title: t.title,
+    organizator: {name: t.customer, unp: t.unp, location: t.region || "", region: null},
+    sumLot: {sumLot: t.price},
+    state: t.is_open ? 3 : 18,
+    stateName: t.status,
+    requestDate: t.deadline_at ? new Date(t.deadline_at).getTime() : null,
+    dtCreate: t.published_at ? new Date(t.published_at).getTime() : null,
+  })));
 }
 
 const PAGE = 20;
